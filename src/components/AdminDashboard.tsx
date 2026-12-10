@@ -127,9 +127,16 @@ export function AdminDashboard({
             firstName: String(data.firstName ?? ''),
             surname: String(data.surname ?? ''),
             username: String(data.username ?? ''),
-            items: Array.isArray(data.items) ? data.items : [],
+            items: Array.isArray(data.items)
+              ? data.items.map((raw: Record<string, unknown>) => ({
+                  productId: (String(raw?.productId ?? 'hood') as RegaliaProductId),
+                  productName: String(raw?.productName ?? ''),
+                  size: (String(raw?.size ?? 'L') as RegaliaSize),
+                  quantity: Number(raw?.quantity ?? 1) || 1,
+                }))
+              : [],
             totalQuantity: Number(data.totalQuantity ?? 0),
-            status: (data.status as OrderStatus) || 'Pending',
+            status: (typeof data.status === 'string' ? data.status : 'Pending') as OrderStatus,
             createdAt: data.createdAt ?? null,
             updatedAt: data.updatedAt ?? null,
           };

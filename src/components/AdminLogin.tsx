@@ -24,6 +24,15 @@ async function parseJsonSafely<T>(res: Response): Promise<T | null> {
   }
 }
 
+function extractErrorMessage(errVal: unknown, fallback: string): string {
+  if (typeof errVal === 'string' && errVal.trim()) return errVal;
+  if (errVal && typeof errVal === 'object' && 'message' in errVal) {
+    const msg = (errVal as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) return msg;
+  }
+  return fallback;
+}
+
 export function AdminLogin({
   onPasscodeAuthenticated,
   onBackToStore,
@@ -103,18 +112,21 @@ export function AdminLogin({
         body: JSON.stringify({ passcode: trimmed }),
       });
 
-      const data = await parseJsonSafely<{ token?: string; error?: string }>(res);
+      const data = await parseJsonSafely<{ token?: unknown; error?: unknown }>(res);
 
       if (!data) {
         setServerUnavailable(true);
         setPasscodeError(
-          `Backend verification endpoint returned HTTP ${res.status}. Refresh this tab or use Executive Google Sign-In below.`
+          `Verification server returned HTTP ${res.status}. Refresh this tab or use Executive Google Sign-In below.`
         );
         return;
       }
 
-      if (!res.ok || !data.token) {
-        setPasscodeError(data.error || 'Incorrect password.');
+      if (!res.ok || typeof data.token !== 'string' || !data.token) {
+        if (typeof data.error !== 'string') {
+          setServerUnavailable(true);
+        }
+        setPasscodeError(extractErrorMessage(data.error, 'Incorrect password.'));
         if (res.status === 409) {
           setStatus({ configured: true, envConfigured: false, claimed: true });
         }
@@ -141,9 +153,7 @@ export function AdminLogin({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setPasscodeError(
-        err instanceof Error ? err.message : 'Unable to complete Google Sign-In.'
-      );
+      setPasscodeError(extractErrorMessage(err, 'Unable to complete Google Sign-In.'));
     } finally {
       setSigningInGoogle(false);
     }

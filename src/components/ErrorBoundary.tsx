@@ -16,17 +16,31 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.state = { hasError: false, message: '' };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    let readable = error.message || 'An unexpected application error occurred.';
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    const rawMessage =
+      error instanceof Error && typeof error.message === 'string'
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error
+          ? String((error as { message?: unknown }).message ?? '')
+          : String(error ?? '');
+
+    let readable = rawMessage || 'An unexpected application error occurred.';
     try {
-      const parsed = JSON.parse(error.message) as { error?: string; operationType?: string };
+      const parsed = JSON.parse(rawMessage) as { error?: unknown; operationType?: unknown };
       if (parsed && parsed.error) {
-        readable = `Database ${parsed.operationType || 'operation'} error: ${parsed.error}`;
+        const errText =
+          typeof parsed.error === 'string'
+            ? parsed.error
+            : typeof parsed.error === 'object' && 'message' in parsed.error
+              ? String((parsed.error as { message?: unknown }).message ?? 'Unknown error')
+              : JSON.stringify(parsed.error);
+        const opText = typeof parsed.operationType === 'string' ? parsed.operationType : 'operation';
+        readable = `Database ${opText} error: ${errText}`;
       }
     } catch {
       // Keep original error message when not JSON
     }
-    return { hasError: true, message: readable };
+    return { hasError: true, message: String(readable) };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
