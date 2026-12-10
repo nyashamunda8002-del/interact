@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { signInWithPopup } from 'firebase/auth';
+import { AlertCircle, ArrowLeft, KeyRound, Loader2, RefreshCw } from 'lucide-react';
+import { auth, googleProvider } from '../firebase';
 
 interface AdminLoginProps {
   onPasscodeAuthenticated: (token: string) => void;
@@ -12,37 +14,58 @@ interface AdminAuthStatus {
   claimed: boolean;
 }
 
+async function parseJsonSafely<T>(res: Response): Promise<T | null> {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
 export function AdminLogin({
   onPasscodeAuthenticated,
   onBackToStore,
 }: AdminLoginProps) {
   const [status, setStatus] = useState<AdminAuthStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [serverUnavailable, setServerUnavailable] = useState(false);
 
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [submittingPasscode, setSubmittingPasscode] = useState(false);
+  const [signingInGoogle, setSigningInGoogle] = useState(false);
+
+  const loadStatus = useCallback(async () => {
+    setLoadingStatus(true);
+    try {
+      const res = await fetch('/api/admin/status', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      const data = await parseJsonSafely<AdminAuthStatus>(res);
+      if (!res.ok || !data || typeof data.configured !== 'boolean') {
+        setServerUnavailable(true);
+        setStatus({ configured: true, envConfigured: false, claimed: false });
+        return;
+      }
+      setServerUnavailable(false);
+      setStatus(data);
+    } catch {
+      setServerUnavailable(true);
+      setStatus({ configured: true, envConfigured: false, claimed: false });
+    } finally {
+      setLoadingStatus(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    const loadStatus = async () => {
-      try {
-        const res = await fetch('/api/admin/status');
-        if (!res.ok) throw new Error('Unable to check admin status');
-        const data = (await res.json()) as AdminAuthStatus;
-        if (active) setStatus(data);
-      } catch {
-        if (active) setStatus({ configured: true, envConfigured: false, claimed: false });
-      } finally {
-        if (active) setLoadingStatus(false);
-      }
-    };
     void loadStatus();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [loadStatus]);
 
   const handlePasscodeSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,10 +94,24 @@ export function AdminLogin({
       const endpoint = isSetupMode ? '/api/admin/claim' : '/api/admin/login';
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({ passcode: trimmed }),
       });
-      const data = (await res.json()) as { token?: string; error?: string };
+
+      const data = await parseJsonSafely<{ token?: string; error?: string }>(res);
+
+      if (!data) {
+        setServerUnavailable(true);
+        setPasscodeError(
+          `Backend verification endpoint returned HTTP ${res.status}. Refresh this tab or use Executive Google Sign-In below.`
+        );
+        return;
+      }
 
       if (!res.ok || !data.token) {
         setPasscodeError(data.error || 'Incorrect password.');
@@ -84,13 +121,31 @@ export function AdminLogin({
         return;
       }
 
+      setServerUnavailable(false);
       setPasscode('');
       setConfirmPasscode('');
       onPasscodeAuthenticated(data.token);
     } catch {
-      setPasscodeError('Unable to reach server to verify password.');
+      setServerUnavailable(true);
+      setPasscodeError(
+        'Cannot reach the verification server from this window. Please refresh the preview or use Executive Google Sign-In below.'
+      );
     } finally {
       setSubmittingPasscode(false);
+    }
+  };
+
+  const handleGoogleFallback = async () => {
+    setPasscodeError(null);
+    setSigningInGoogle(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setPasscodeError(
+        err instanceof Error ? err.message : 'Unable to complete Google Sign-In.'
+      );
+    } finally {
+      setSigningInGoogle(false);
     }
   };
 
@@ -191,6 +246,30 @@ export function AdminLogin({
                 <span>{isSetupMode ? 'Save Password & Open Admin' : 'Open Admin Dashboard'}</span>
               )}
             </button>
+
+            {serverUnavailable && (
+              <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>Passcode server unavailable in this preview?</span>
+                  <button
+                    type="button"
+                    onClick={() => void loadStatus()}
+                    className="inline-flex items-center gap-1 font-semibold text-[#1D63DC] hover:underline cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Retry</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={signingInGoogle}
+                  onClick={() => void handleGoogleFallback()}
+                  className="w-full min-h-[40px] px-4 py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-[#0B2545] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                >
+                  {signingInGoogle ? 'Signing in...' : 'Sign in with Executive Google Account'}
+                </button>
+              </div>
+            )}
           </form>
         )}
 

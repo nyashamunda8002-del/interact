@@ -34,7 +34,7 @@ function PortalShell() {
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(false);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
 
-  const isAdminPortalUnlocked = adminToken !== null;
+  const isAdminPortalUnlocked = adminToken !== null || isAuthorizedAdmin;
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
