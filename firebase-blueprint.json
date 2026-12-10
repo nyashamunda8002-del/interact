@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "A regalia order submitted by an Interact Club member containing member details, selected items, sizes, and fulfillment status.",
+      "type": "object",
+      "properties": {
+        "firstName": {
+          "type": "string",
+          "description": "Member's first name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "surname": {
+          "type": "string",
+          "description": "Member's surname / last name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "description": "Member's club or portal username",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9._@-]+$"
+        },
+        "items": {
+          "type": "array",
+          "description": "List of regalia items ordered with productId, productName, size, and quantity"
+        },
+        "totalQuantity": {
+          "type": "integer",
+          "description": "Total number of garments across all line items in this order"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current order processing status",
+          "enum": ["Pending", "Confirmed", "Collected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was submitted"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when an administrator last updated the order"
+        }
+      },
+      "required": ["firstName", "surname", "username", "items", "totalQuantity", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized club executive user allowed to access the Admin Dashboard and manage regalia orders.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email of the executive",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrative role",
+          "enum": ["executive"]
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted"
+        }
+      },
+      "required": ["email", "role", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Stores submitted member regalia orders. Public create is schema-validated and locked to Pending status; read, list, update, and delete are restricted to verified administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Stores executive UIDs granted administrative access to the portal."
+    }
+  }
+}

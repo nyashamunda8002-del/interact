@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'nyashamunda8002@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['productId', 'productName', 'size', 'quantity'])
+        && item.keys().hasOnly(['productId', 'productName', 'size', 'quantity'])
+        && item.productId in ['hood', 'sweater', 'shirt', 'westcoat']
+        && item.productName is string
+        && item.productName.size() >= 1
+        && item.productName.size() <= 40
+        && item.size in ['L', 'XL', '2XL', '3XL']
+        && item.quantity is int
+        && item.quantity >= 1
+        && item.quantity <= 50;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['firstName', 'surname', 'username', 'items', 'totalQuantity', 'status', 'createdAt'])
+        && data.keys().hasOnly(['firstName', 'surname', 'username', 'items', 'totalQuantity', 'status', 'createdAt', 'updatedAt'])
+        && data.firstName is string
+        && data.firstName.size() >= 1
+        && data.firstName.size() <= 80
+        && data.surname is string
+        && data.surname.size() >= 1
+        && data.surname.size() <= 80
+        && data.username is string
+        && data.username.size() >= 2
+        && data.username.size() <= 60
+        && data.username.matches('^[a-zA-Z0-9._@-]+$')
+        && data.totalQuantity is int
+        && data.totalQuantity >= 1
+        && data.totalQuantity <= 200
+        && data.status in ['Pending', 'Confirmed', 'Collected']
+        && data.createdAt is timestamp
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 16
+        && isValidOrderItem(data.items[0]);
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt'])
+        && data.keys().hasOnly(['email', 'role', 'addedAt'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && data.role == 'executive'
+        && data.addedAt is timestamp;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin() && resource.data.status in ['Pending', 'Confirmed', 'Collected'];
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().keys().hasOnly(['firstName', 'surname', 'username', 'items', 'totalQuantity', 'status', 'createdAt'])
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().firstName == existing().firstName
+        && incoming().surname == existing().surname
+        && incoming().username == existing().username
+        && incoming().items == existing().items
+        && incoming().totalQuantity == existing().totalQuantity
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isPrimaryAdmin());
+      allow list: if isPrimaryAdmin();
+      allow create, update: if isPrimaryAdmin()
+        && isValidId(adminId)
+        && isValidAdmin(incoming())
+        && incoming().addedAt == request.time;
+      allow delete: if isPrimaryAdmin() && isValidId(adminId);
+    }
+  }
+}
