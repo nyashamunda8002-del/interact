@@ -1,10 +1,9 @@
-import { ArrowLeft, ShieldCheck, ShoppingCart, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, ShoppingCart } from 'lucide-react';
 
 interface NavbarProps {
-  view: 'member' | 'admin-login' | 'admin-dashboard';
+  view: 'member' | 'admin-dashboard';
   cartCount: number;
-  isAdminAuthenticated: boolean;
-  onNavigate: (view: 'member' | 'admin-login' | 'admin-dashboard') => void;
+  onNavigate: (view: 'member' | 'admin-dashboard') => void;
   onJumpToCart: () => void;
 }
 
@@ -22,17 +21,18 @@ export function InteractEmblem({ className = 'w-8 h-8' }: { className?: string }
 export function Navbar({
   view,
   cartCount,
-  isAdminAuthenticated,
   onNavigate,
   onJumpToCart,
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-30 bg-[#0B2545] text-white border-b border-white/10">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Single-line Brand Wordmark (tap upper logo to open Admin section) */}
         <button
           type="button"
-          onClick={() => onNavigate('member')}
+          onClick={() => onNavigate('admin-dashboard')}
+          title="Open Admin Section"
+          aria-label="Interact Club — Open Admin Section"
           className="inline-flex items-center gap-2.5 text-base sm:text-lg font-bold tracking-wide text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           <InteractEmblem className="w-7 h-7 text-sky-300 shrink-0" />
@@ -82,7 +82,7 @@ export function Navbar({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate(isAdminAuthenticated ? 'admin-dashboard' : 'admin-login')}
+                onClick={() => onNavigate('admin-dashboard')}
                 className="text-white font-semibold underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Executive Dashboard
@@ -105,20 +105,11 @@ export function Navbar({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate(isAdminAuthenticated ? 'admin-dashboard' : 'admin-login')}
+                onClick={() => onNavigate('admin-dashboard')}
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#1D63DC] hover:bg-[#1E56BE] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                {isAdminAuthenticated ? (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Dashboard</span>
-                  </>
-                ) : (
-                  <>
-                    <UserIcon className="w-4 h-4" />
-                    <span>Login</span>
-                  </>
-                )}
+                <ShieldCheck className="w-4 h-4" />
+                <span>Admin</span>
               </button>
             </div>
           ) : (

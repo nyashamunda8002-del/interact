@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { AdminDashboard } from './components/AdminDashboard';
-import { AdminLogin } from './components/AdminLogin';
 import { type MemberDetails } from './components/CartSidebar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingBadge } from './components/FloatingBadge';
@@ -16,7 +15,7 @@ import type {
   RegaliaSize,
 } from './types/regalia';
 
-type PortalView = 'member' | 'admin-login' | 'admin-dashboard';
+type PortalView = 'member' | 'admin-dashboard';
 
 function PortalShell() {
   const [view, setView] = useState<PortalView>('member');
@@ -28,13 +27,10 @@ function PortalShell() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<OrderSubmissionResult | null>(null);
 
-  // Admin auth state: in-memory server Bearer token + Firebase Auth
-  const [adminToken, setAdminToken] = useState<string | null>(null);
+  // Firebase Executive Auth state (protects Firestore orders via Security Rules)
   const [user, setUser] = useState<User | null>(null);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(false);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
-
-  const isAdminPortalUnlocked = adminToken !== null || isAuthorizedAdmin;
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
@@ -65,15 +61,6 @@ function PortalShell() {
 
     return unsubscribe;
   }, []);
-
-  useEffect(() => {
-    if (isAdminPortalUnlocked && view === 'admin-login') {
-      setView('admin-dashboard');
-    }
-    if (!isAdminPortalUnlocked && view === 'admin-dashboard') {
-      setView('admin-login');
-    }
-  }, [isAdminPortalUnlocked, view]);
 
   const handleAddToCart = (product: RegaliaProduct, size: RegaliaSize, quantity: number) => {
     if (!memberDetails) return;
@@ -189,7 +176,6 @@ function PortalShell() {
       <Navbar
         view={view}
         cartCount={cartCount}
-        isAdminAuthenticated={isAdminPortalUnlocked}
         onNavigate={(nextView) => setView(nextView)}
         onJumpToCart={handleJumpToCart}
       />
@@ -217,26 +203,20 @@ function PortalShell() {
             setLastOrder(null);
             document.getElementById('member-details')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          onOpenAdmin={() => setView(isAdminPortalUnlocked ? 'admin-dashboard' : 'admin-login')}
+          onOpenAdmin={() => setView('admin-dashboard')}
         />
       )}
 
-      {view === 'admin-login' && (
-        <AdminLogin
-          onPasscodeAuthenticated={(token) => setAdminToken(token)}
-          onBackToStore={() => setView('member')}
-        />
-      )}
-
-      {view === 'admin-dashboard' && isAdminPortalUnlocked && (
+      {view === 'admin-dashboard' && (
         <AdminDashboard
           user={user}
           isAuthorizedAdmin={isAuthorizedAdmin}
           isCheckingAdmin={isCheckingAdmin}
           onBackToStore={() => setView('member')}
           onLogout={async () => {
-            setAdminToken(null);
-            await signOut(auth);
+            if (auth.currentUser) {
+              await signOut(auth);
+            }
             setView('member');
           }}
         />

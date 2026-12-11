@@ -398,7 +398,7 @@ export function AdminDashboard({
           <div className="px-2 pb-1">
             <p className="text-[11px] text-slate-400">Executive Session</p>
             <p className="text-xs font-mono text-slate-100 truncate mt-0.5">
-              {user?.email || 'Passcode Unlocked'}
+              {user?.email || 'Not Connected'}
             </p>
           </div>
           <button

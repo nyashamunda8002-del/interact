@@ -379,7 +379,7 @@ export function MemberPortal({
             onClick={onOpenAdmin}
             className="font-semibold text-[#0B2545] hover:underline underline-offset-4 cursor-pointer"
           >
-            Executive Dashboard Login
+            Executive Dashboard
           </button>
         </div>
       </footer>
