@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
 import {
   ArrowRight,
   BarChart3,
@@ -79,6 +79,7 @@ export function AdminDashboard({
   const [firestoreError, setFirestoreError] = useState<Error | null>(null);
   const [connectingDb, setConnectingDb] = useState<boolean>(false);
   const [connectDbError, setConnectDbError] = useState<string | null>(null);
+  const [showRedirectFallback, setShowRedirectFallback] = useState<boolean>(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,7 +96,9 @@ export function AdminDashboard({
   const [matrixScope, setMatrixScope] = useState<'all' | 'pending_confirmed'>('all');
 
   // Executives management (primary admin)
-  const isPrimaryAdmin = Boolean(user && user.email === PRIMARY_ADMIN_EMAIL && user.emailVerified);
+  const isPrimaryAdmin = Boolean(
+    user && user.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase() && user.emailVerified
+  );
   const [executives, setExecutives] = useState<ExecutiveDoc[]>([]);
   const [newExecUid, setNewExecUid] = useState('');
   const [newExecEmail, setNewExecEmail] = useState('');
@@ -553,22 +556,70 @@ export function AdminDashboard({
                     Sign Out Google
                   </button>
                 )}
+                {showRedirectFallback && (
+                  <button
+                    type="button"
+                    disabled={connectingDb || isCheckingAdmin}
+                    onClick={async () => {
+                      setConnectDbError(null);
+                      setConnectingDb(true);
+                      try {
+                        await signInWithRedirect(auth, googleProvider);
+                      } catch (err) {
+                        const msg =
+                          err instanceof Error && typeof err.message === 'string'
+                            ? err.message
+                            : 'Unable to start Google redirect sign-in.';
+                        setConnectDbError(msg);
+                        setConnectingDb(false);
+                      }
+                    }}
+                    className="px-3.5 py-2 text-xs font-semibold text-[#0B2545] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Try Redirect Sign-In
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={connectingDb || isCheckingAdmin}
                   onClick={async () => {
                     setConnectDbError(null);
+                    setShowRedirectFallback(false);
                     setConnectingDb(true);
                     try {
                       await signInWithPopup(auth, googleProvider);
                     } catch (err) {
-                      const msg =
+                      const code =
+                        err && typeof err === 'object' && 'code' in err
+                          ? String((err as { code?: unknown }).code ?? '')
+                          : '';
+                      const rawMsg =
                         err instanceof Error && typeof err.message === 'string'
                           ? err.message
                           : err && typeof err === 'object' && 'message' in err
                             ? String((err as { message?: unknown }).message ?? '')
                             : '';
-                      setConnectDbError(msg || 'Unable to connect Google account.');
+
+                      if (code === 'auth/popup-blocked') {
+                        setShowRedirectFallback(true);
+                        setConnectDbError(
+                          'Your browser blocked the Google sign-in pop-up. Allow pop-ups for this site or click Try Redirect Sign-In.'
+                        );
+                      } else if (
+                        code === 'auth/popup-closed-by-user' ||
+                        code === 'auth/cancelled-popup-request'
+                      ) {
+                        setShowRedirectFallback(true);
+                        setConnectDbError(
+                          'Sign-in window closed before completing. Click Connect Database again or use Try Redirect Sign-In.'
+                        );
+                      } else if (code === 'auth/unauthorized-domain') {
+                        setConnectDbError(
+                          `Domain "${window.location.hostname}" is not authorized in Firebase Authentication yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+                        );
+                      } else {
+                        setConnectDbError(rawMsg || 'Unable to connect Google account.');
+                      }
                     } finally {
                       setConnectingDb(false);
                     }

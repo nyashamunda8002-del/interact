@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { AdminDashboard } from './components/AdminDashboard';
 import { type MemberDetails } from './components/CartSidebar';
@@ -33,6 +33,8 @@ function PortalShell() {
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
 
   useEffect(() => {
+    void getRedirectResult(auth).catch(() => {});
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
 
@@ -42,7 +44,7 @@ function PortalShell() {
         return;
       }
 
-      if (nextUser.email === PRIMARY_ADMIN_EMAIL) {
+      if (nextUser.email?.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()) {
         setIsAuthorizedAdmin(true);
         setIsCheckingAdmin(false);
         return;
