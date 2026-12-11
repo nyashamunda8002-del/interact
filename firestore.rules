@@ -86,7 +86,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow get: if isAdmin() && isValidId(orderId);
-      allow list: if isAdmin() && resource.data.status in ['Pending', 'Confirmed', 'Collected'];
+      allow list: if isAdmin();
       allow create: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().keys().hasOnly(['firstName', 'surname', 'username', 'items', 'totalQuantity', 'status', 'createdAt'])

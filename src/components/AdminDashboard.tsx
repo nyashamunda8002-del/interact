@@ -115,7 +115,7 @@ export function AdminDashboard({
 
     setLoading(true);
     const ordersPath = 'orders';
-    const q = query(collection(db, ordersPath), orderBy('createdAt', 'desc'), limit(200));
+    const q = query(collection(db, ordersPath), orderBy('createdAt', 'desc'), limit(500));
 
     const unsubscribe = onSnapshot(
       q,
@@ -562,9 +562,13 @@ export function AdminDashboard({
                     try {
                       await signInWithPopup(auth, googleProvider);
                     } catch (err) {
-                      setConnectDbError(
-                        err instanceof Error ? err.message : 'Unable to connect Google account.'
-                      );
+                      const msg =
+                        err instanceof Error && typeof err.message === 'string'
+                          ? err.message
+                          : err && typeof err === 'object' && 'message' in err
+                            ? String((err as { message?: unknown }).message ?? '')
+                            : '';
+                      setConnectDbError(msg || 'Unable to connect Google account.');
                     } finally {
                       setConnectingDb(false);
                     }
@@ -630,16 +634,21 @@ export function AdminDashboard({
 
           {activeSection === 'dashboard' && (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              {/* Recent Orders Card */}
+              {/* All Orders Card */}
               <div className="xl:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#0F172A]">Recent Orders</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base font-bold text-[#0F172A]">All Submitted Orders</h2>
+                    <span className="px-2 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 text-[#0B2545] rounded-full tabular-nums">
+                      {orders.length}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setActiveSection('orders')}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D63DC] hover:underline cursor-pointer"
                   >
-                    <span>View All</span>
+                    <span>Filter &amp; Manage</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -650,6 +659,16 @@ export function AdminDashboard({
                       <div key={r} className="h-10 bg-slate-100 rounded-lg animate-pulse" />
                     ))}
                   </div>
+                ) : !isAuthorizedAdmin ? (
+                  <div className="p-10 text-center">
+                    <p className="text-sm font-semibold text-[#0F172A]">
+                      Connect your executive Google account to view orders
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Click <span className="font-semibold text-[#1D63DC]">Connect Database</span>{' '}
+                      above to load all submitted member regalia orders.
+                    </p>
+                  </div>
                 ) : orders.length === 0 ? (
                   <div className="p-10 text-center">
                     <p className="text-sm font-semibold text-[#0F172A]">No orders submitted yet</p>
@@ -658,9 +677,9 @@ export function AdminDashboard({
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto max-h-[520px] overflow-y-auto">
                     <table className="w-full text-left border-collapse text-sm">
-                      <thead>
+                      <thead className="sticky top-0 z-10">
                         <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
                           <th className="py-2.5 px-4">#</th>
                           <th className="py-2.5 px-4">Member &amp; Username</th>
@@ -671,7 +690,7 @@ export function AdminDashboard({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {orders.slice(0, 6).map((order, idx) => (
+                        {orders.map((order, idx) => (
                           <tr key={order.id} className="hover:bg-slate-50/70">
                             <td className="py-3 px-4 text-xs font-mono text-slate-500 tabular-nums">
                               {idx + 1}
@@ -878,6 +897,16 @@ export function AdminDashboard({
                     {[1, 2, 3, 4].map((row) => (
                       <div key={row} className="h-11 bg-slate-100 rounded-lg animate-pulse" />
                     ))}
+                  </div>
+                ) : !isAuthorizedAdmin ? (
+                  <div className="p-12 text-center">
+                    <p className="text-base font-semibold text-[#0F172A]">
+                      Connect your executive Google account to view orders
+                    </p>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Click <span className="font-semibold text-[#1D63DC]">Connect Database</span>{' '}
+                      above to load and manage all submitted regalia orders.
+                    </p>
                   </div>
                 ) : filteredOrders.length === 0 ? (
                   <div className="p-12 text-center">
