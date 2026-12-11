@@ -46,7 +46,7 @@ function checkRateLimit(ip: string): boolean {
 }
 
 function getEnvPasscode(): string {
-  return (process.env.ADMIN_PASSCODE || '').trim();
+  return (process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSCODE || '').trim();
 }
 
 function verifyPasscodeConstantTime(input: string, expected: string): boolean {
@@ -128,13 +128,13 @@ async function startServer() {
     }
 
     if (getEnvPasscode().length > 0 || claimedPasscode !== null) {
-      res.status(409).json({ error: 'Executive passcode is already configured.' });
+      res.status(409).json({ error: 'Executive password is already configured.' });
       return;
     }
 
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
     if (passcode.length < 4 || passcode.length > 128) {
-      res.status(400).json({ error: 'Passcode must be between 4 and 128 characters.' });
+      res.status(400).json({ error: 'Password must be between 4 and 128 characters.' });
       return;
     }
 
@@ -155,7 +155,7 @@ async function startServer() {
 
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
     if (!passcode || passcode.length > 128) {
-      res.status(400).json({ error: 'Please enter the executive passcode.' });
+      res.status(400).json({ error: 'Please enter the executive password.' });
       return;
     }
 
@@ -167,12 +167,12 @@ async function startServer() {
     } else if (claimedPasscode !== null) {
       valid = verifyScryptHash(passcode, claimedPasscode);
     } else {
-      res.status(409).json({ error: 'Executive passcode has not been set up yet.' });
+      res.status(409).json({ error: 'Executive password has not been set up yet.' });
       return;
     }
 
     if (!valid) {
-      res.status(401).json({ error: 'Incorrect executive passcode.' });
+      res.status(401).json({ error: 'Incorrect executive password.' });
       return;
     }
 

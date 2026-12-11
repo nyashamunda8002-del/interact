@@ -260,7 +260,7 @@ export function AdminLogin({
             {serverUnavailable && (
               <div className="pt-3 border-t border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                  <span>Passcode server unavailable in this preview?</span>
+                  <span>Password server unavailable in this preview?</span>
                   <button
                     type="button"
                     onClick={() => void loadStatus()}
